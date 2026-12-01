@@ -1,0 +1,17 @@
+{
+  "policy_source": "fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723",
+  "ablation_source": "dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8",
+  "cohorts": [
+    4,
+    8,
+    12,
+    16,
+    24
+  ],
+  "statistics": "unchanged seed means and pointwise 95% t intervals (df=49)",
+  "policy_estimates": 45,
+  "ablation_estimates": 75,
+  "style_only": true,
+  "png_dpi": 600,
+  "original_files_preserved": true
+}

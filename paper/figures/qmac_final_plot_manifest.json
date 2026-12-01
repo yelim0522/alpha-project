@@ -1,0 +1,43 @@
+{
+  "figure_set": [
+    "qmac_final_wait",
+    "qmac_final_maximum",
+    "qmac_final_resources",
+    "qmac_final_cpu",
+    "qmac_final_16_users",
+    "qmac_final_24_users"
+  ],
+  "new_experiment": "fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723",
+  "prior_experiment": "6f50f0c12092c515965a5f3c32959b5811e4bec765f2c1ba6fb5315a49f12a50",
+  "inputs_sha256": {
+    "sim/results/final_policy_evaluation_v2/fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723/manifest.json": "ef7561adbc81747ae9cba2918a42153af0353ff3fabd73a50020c04fbd3f5758",
+    "sim/results/final_policy_evaluation_v2/fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723/reports/users_all.json": "7f90164f9538b1e36fc2d3503cfdce839461c9126735dd68deb018e7386b1beb",
+    "sim/results/final_policy_evaluation_v2/fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723/reports/users_all.csv": "64b6f0fc4aa2b2c36928ef13532e36efd3972a811f36491d4d163331c440f257",
+    "sim/results/final_policy_evaluation_v2/fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723/reports/users_all_seeds.csv": "269f46f122243a7f606ca56cd80314bd5d148397b2cbb3873dd64692e0f4fa09",
+    "sim/results/final_policy_evaluation_v2/fcd96ebf6ff8b985ff63713d69bd338de744cc77dfadbd6d717bb72314a22723/reports/users_all_paired.csv": "8ca2fa0bef8d59744c67f9517f983f305f906f1c5a74fd56b55189b1c3a49dee",
+    "sim/results/final_policy_evaluation_v2/6f50f0c12092c515965a5f3c32959b5811e4bec765f2c1ba6fb5315a49f12a50/manifest.json": "71ee3b604bad1341dbefbfb50375322b56215fe32b0c84f5ac5b9208c527618e",
+    "sim/results/final_policy_evaluation_v2/6f50f0c12092c515965a5f3c32959b5811e4bec765f2c1ba6fb5315a49f12a50/reports/users_all_seeds.csv": "c2b8b004455356738a55f18054d3a6bfe8fa90080dd9f69a05ddd4278be000a2"
+  },
+  "plot_source_sha256": "363538756b000e08b0b69f13bb2ff3295e370a7098eebaba81ea8b639d907f7c",
+  "matplotlib": "3.9.4",
+  "rows_checked": 900,
+  "seeds": 50,
+  "users_in_experiment": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    36
+  ],
+  "users_shown": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    36
+  ],
+  "statistics": "pointwise 95% t interval over 50 seeds; paired Q-MAC minus Pallas",
+  "completion": "16800/16800 moves, no cancellations, pending moves, or memory violation"
+}
