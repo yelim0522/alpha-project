@@ -4,11 +4,11 @@ and for the small-instance optimality-gap study (heterogeneous deadlines)."""
 
 from typing import Dict, List, Sequence
 
-from environment import (Server, User, CostParams, LinkLoad, MODEL_PRESETS, advance_preparations,
-                         edf_key)
+from environment import (Server, User, CostParams, LinkLoad, MODEL_PRESETS, advance_preparations)
 from metrics import Metrics
 from prediction import Prediction
 from memory import configure_memory
+from recovery import handover_gpu_allocation
 
 
 def params_for(model: str, activation_serial: float = 0.04) -> CostParams:
@@ -53,9 +53,9 @@ def mini_sim(policy, model: str, link_mbps: float, contexts: Sequence[float],
             if memory is not None:
                 for u in due:
                     policy.prepare_handover(u, tgt, params, metrics, t)
-            n_gpu = sum(1 for u in due if u.prep is None or u.prep.target != 1)
-            n_bg = 0 if policy.order_key is edf_key else loads[1].prefills
-            v_share = tgt.prefill_share(n_gpu + n_bg)
+            allocation = handover_gpu_allocation(policy, users, due, tgt, params,
+                                                  loads[1].prefills)
+            v_share = allocation.v_share
             bw_share = tgt.backhaul_bw / max(1, len(due) + loads[1].streams)
             activations = 0
             for u in due:

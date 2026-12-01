@@ -1,0 +1,60 @@
+{
+  "result_directory": "sim/results/burst_policy_validation_v1/326c2188de3da47a629c6a4e9cad9027893655c43627b79c24f270e8e2b46d1b",
+  "inputs_sha256": {
+    "seeds": "ae660b29e8e64bb12af3e9d1f8d84b8804359f187adb582d33d3235f792b7bf1",
+    "report": "c937dd3dff61c6b3e5894286d6cca24e31f89351b623496b8bc21642bff3dadd",
+    "manifest": "580879b9a049e088b3cf6f21a7748062a5c20603162f745837c353ac77db5854"
+  },
+  "plot_source_sha256": "b6bcf2540ec5eff5dfe1b9e9c6603ca2d47e9417083fb262c04e695054659251",
+  "matplotlib": "3.9.4",
+  "rows_checked": 720,
+  "seeds": [
+    5001,
+    5002,
+    5003,
+    5004,
+    5005,
+    5006,
+    5007,
+    5008,
+    5009,
+    5010,
+    5011,
+    5012,
+    5013,
+    5014,
+    5015,
+    5016,
+    5017,
+    5018,
+    5019,
+    5020,
+    5021,
+    5022,
+    5023,
+    5024,
+    5025,
+    5026,
+    5027,
+    5028,
+    5029,
+    5030
+  ],
+  "cohort_counts": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    36
+  ],
+  "main_policies": [
+    "p1",
+    "early",
+    "queue-memory"
+  ],
+  "rejected_candidate": "replan",
+  "statistics": "seed mean and paired-seed 95% t CI (df=29); no multiplicity correction",
+  "completion": "40320/40320; zero cancellation, pending, and memory violation",
+  "p99": "not plotted or used; episode-maximum mean is distinct from p99 and absolute maximum"
+}

@@ -41,11 +41,14 @@ class Decision:
     transfer_mb: float
     mode: str          # "migrate" | "detour" | "return"
     used_prep: bool
+    work: object = None             # external staged migration, opt-in
+    preparation_key: object = None  # common memory promotion, if applicable
 
 
 class Policy:
     name = "base"
     order_key = staticmethod(fcfs_key)   # GPU prefill service order at a target
+    recovery_residual_split = False
 
     def reset(self):
         pass
@@ -84,6 +87,10 @@ class Policy:
             user.epoch += 1
 
     def _memory_gate(self, users, user, target, servers, params):
+        if getattr(self, 'unified_memory_admission', False):
+            # Logical requests may exist before admission. Only the common
+            # resource engine may materialize destination KV in this mode.
+            return True
         # Reserved mode queues all due requests for one common admission order.
         return (getattr(self, 'memory', None) is not None or
                 vram_in_use(users, target, params.kv_mb_per_token) +
@@ -523,6 +530,7 @@ class Coordinated(PallasApprox):
     """
 
     name = "coordinated"
+    recovery_residual_split = True
 
     def __init__(self, alpha=0.8, beta=1.0, t_max=5.0, grid=0.2, stream_util=0.6,
                  margin_min=0.0, detour_hops=2, settle_grace=10.0, label=None,
@@ -550,7 +558,9 @@ class Coordinated(PallasApprox):
         gets what they leave and never slows them; it displaces later ones.
         FCFS service (ablation): approximated as processor sharing."""
         g, v1, P = self.grid, srv.prefill_speed, srv.prefill_parallel
-        edf = self.order_key is edf_key
+        # The diagnostic can freeze the planner's service model independently
+        # of the actual preparation queue. Existing policies remain coupled.
+        edf = getattr(self, "planning_order_key", self.order_key) is edf_key
         tokens, dur, ext, k_peak, b = 0.0, 0.0, 0.0, 1, s_bin
         while tokens < L - 1e-9:
             ne = n_early[b] if (contended and b < len(n_early)) else 0

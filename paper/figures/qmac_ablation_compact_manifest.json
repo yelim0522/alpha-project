@@ -1,0 +1,32 @@
+{
+  "source_identity": "dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8",
+  "cohorts": [
+    4,
+    8,
+    12,
+    16,
+    24
+  ],
+  "policies": [
+    "pallas",
+    "early",
+    "queue-work",
+    "queue-memory",
+    "full"
+  ],
+  "metrics": [
+    "cohort_mean_s",
+    "background_mean_s",
+    "transfer_mb"
+  ],
+  "runs": 1250,
+  "statistics": "seed means; pointwise 95% t intervals df=49; no multiplicity correction",
+  "inputs": {
+    "sim/results/qmac_ablation_evaluation_v1/dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8/manifest.json": "7cd6dee75e1b59dd369a0be80f80c1ad9b165a97f2dc6e4b88a8604a233b39b0",
+    "sim/results/qmac_ablation_evaluation_v1/dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8/reports/users_all.json": "739678469e3acfdeccd7fd0f941657b757b55d7df459afd825229256c14f80dc",
+    "sim/results/qmac_ablation_evaluation_v1/dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8/reports/users_all.csv": "e8ca1586c12e232cd0fd9935b481783c103c3fd44a24b742822b727216ab7828",
+    "sim/results/qmac_ablation_evaluation_v1/dbfbfda187b8c947bf2624b2d1889d4db0548b0fcb93fdf982b0eabf0c8ac2e8/reports/users_all_seeds.csv": "47b56192275f087835aa24733581a2fd61cdc724ff51ad123e75ace90b684e04",
+    "scripts/plot_qmac_ablation.py": "47e801846d843d014dbfc6d245204b3dc4d4e3f2d19366c15da0572b4805c4c9"
+  },
+  "caution": "transfer bytes are not resident memory; CPU and maximum waits omitted only from this figure"
+}

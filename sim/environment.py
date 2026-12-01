@@ -222,11 +222,14 @@ def edf_key(prep: Prep, t: float) -> float:
 
 
 def advance_preparations(users: List[User], servers: Dict[int, Server], params: CostParams,
-                         t: float, dt: float, order_key: OrderKey = fcfs_key, memory=None
+                         t: float, dt: float, order_key: OrderKey = fcfs_key, memory=None,
+                         observer=None
                          ) -> Dict[int, LinkLoad]:
     """Advance every active Prep by dt under shared GPU/link capacity."""
     if memory is not None:
         memory.before_advance(users, t, dt)
+    if observer is not None:
+        observer.before_resources(users, servers, params, t, dt, memory)
     loads: Dict[int, LinkLoad] = {sid: LinkLoad() for sid in servers}
     by_target: Dict[int, List] = {}
     for u in users:
@@ -278,6 +281,8 @@ def advance_preparations(users: List[User], servers: Dict[int, Server], params: 
                 load.sent_mb += sent
     if memory is not None:
         memory.after_advance(users, dt)
+    if observer is not None:
+        observer.after_resources(users, servers, params, t, dt, loads)
     return loads
 
 

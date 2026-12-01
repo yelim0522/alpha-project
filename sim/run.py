@@ -19,7 +19,6 @@ from typing import Dict, List
 
 from environment import (
     Server, User, CostParams, LinkLoad, MODEL_PRESETS, nearest_server, advance_preparations,
-    edf_key,
 )
 from mobility import RandomWaypoint, GroupFlow
 from metrics import Metrics
@@ -27,6 +26,7 @@ from policies import (all_policies, ablation_ladder, PallasApprox, Coordinated,
                       HedgedPallas, TurnBoundary, Decision)
 from prediction import predict_all
 from memory import configure_memory
+from recovery import handover_gpu_allocation
 
 
 def make_params(cfg) -> CostParams:
@@ -139,8 +139,14 @@ def _advance_conversation(user, cfg, dt):
                 user.turn_remaining_s = cfg.turn_output_tokens / cfg.decode_rate
 
 
-def run_policy(policy, cfg, server_list, trace) -> dict:
+def run_policy(policy, cfg, server_list, trace, observer=None) -> dict:
+    if getattr(cfg, 'resource_engine', 'snapshot') == 'unified-v3':
+        if observer is not None:
+            raise ValueError('legacy observer is not compatible with unified-v3; use its audit output')
+        from unified_run import run_unified_policy
+        return run_unified_policy(policy, cfg, server_list, trace)
     policy.reset()
+    policy.unified_memory_admission = False
     servers: Dict[int, Server] = {s.id: s for s in server_list}
     params = make_params(cfg)
     users = [User(id=i, x=0.0, y=0.0) for i in range(cfg.users)]
@@ -200,15 +206,13 @@ def run_policy(policy, cfg, server_list, trace) -> dict:
             for u, dst in lst:
                 policy.prepare_handover(u, dst, params, metrics, t)
             n_rec = len(lst)
-            # GPU is shared by users recovering reactively (no usable preparation)
-            # plus the prefills already in flight (which include unfinished prefixes
-            # of the users handing over now). Activating a finished prefix is not a
-            # prefill and does not dilute the share.
-            n_gpu = sum(1 for u, _ in lst if u.prep is None or u.prep.target != sid)
-            # Under EDF service the recoveries (deadline = now) pre-empt in-flight
-            # preparations; under FCFS they queue behind them.
-            n_bg = 0 if policy.order_key is edf_key else bg.prefills
-            v_share = srv.prefill_share(n_gpu + n_bg)
+            # Default policies retain the original v1 arithmetic. Diagnostic
+            # policies explicitly select counting and background sharing modes.
+            allocation = handover_gpu_allocation(policy, users, [u for u, _ in lst],
+                                                  srv, params, bg.prefills)
+            v_share = allocation.v_share
+            if observer is not None:
+                observer.recovery_allocation(t, srv.id, allocation)
             bw_share = srv.backhaul_bw / max(1, n_rec + bg.streams)
             activations = 0
             for u, dst in lst:
@@ -227,6 +231,8 @@ def run_policy(policy, cfg, server_list, trace) -> dict:
                 if u.prep is not None and u.prep.target == dst.id and u.prep.prefix_done_t is not None:
                     early = t - u.prep.prefix_done_t
                 metrics.record_handover(dec, is_pingpong, early, u.id)
+                if observer is not None:
+                    observer.handover(t, u, dst, dec)
                 ld.demand_mb += dec.transfer_mb
                 ld.sent_mb += dec.transfer_mb
                 if dec.transfer_mb > 0:
@@ -256,10 +262,15 @@ def run_policy(policy, cfg, server_list, trace) -> dict:
             clock.account_residence(users, cfg.dt, params)
         if memory is not None:
             memory.sync(users)
+        if observer is not None:
+            observer.before_policy()
         policy.on_step(t, cfg.dt, users, servers, params, preds, loads, metrics)
+        if observer is not None:
+            observer.after_policy(t, policy)
         if clock is not None:
             clock.advance(users, policy, t, cfg.dt, params)
-        prep_loads = advance_preparations(users, servers, params, t, cfg.dt, policy.order_key, memory)
+        prep_loads = advance_preparations(users, servers, params, t, cfg.dt,
+                                          policy.order_key, memory, observer=observer)
         for sid, ld in prep_loads.items():
             tot = loads[sid]
             tot.streams += ld.streams
@@ -293,6 +304,8 @@ def run_policy(policy, cfg, server_list, trace) -> dict:
         summary.update(memory.summary())
     if clock is not None:
         summary.update(clock.summary())
+    if observer is not None:
+        observer.finish(metrics, memory, clock)
     return summary
 
 
@@ -387,8 +400,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--kv-kib", type=float, default=None, help="KV bytes per token (KiB)")
     ap.add_argument("--activation-serial", type=float, default=0.04)
     ap.add_argument("--vram-mb", type=float, default=6000.0)
-    ap.add_argument("--memory-mode", choices=['legacy', 'reserved'], default='legacy',
+    ap.add_argument("--memory-mode", choices=['legacy', 'reserved', 'migration-reserved'], default='legacy',
                     help="reserved: shared preparation-KV reservations; default coordinated is detour-off")
+    ap.add_argument('--resource-engine', choices=['snapshot', 'unified-v3'], default='snapshot',
+                    help='unified-v3: persistent common migration GPU/link service (experimental)')
+    ap.add_argument('--unified-gpu-order', choices=['fcfs', 'edf'], default='fcfs')
+    ap.add_argument('--unified-recovery-priority', action='store_true',
+                    help='serve blocking migration GPU jobs before preparations, within one budget')
+    ap.add_argument('--unified-activation', choices=['common', 'policy'], default='common',
+                    help='common: reactive fixed delay for every move; policy: retain prepared T0')
     ap.add_argument("--pred-speed-noise", type=float, default=0.0)
     ap.add_argument("--pred-heading-noise", type=float, default=0.0)
     ap.add_argument("--pred-candidates", type=int, default=1,
@@ -419,6 +439,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def finalize_cfg(cfg):
     """Fill derived fields (model preset, geometry, context band) on a parsed namespace."""
+    if (getattr(cfg, 'memory_mode', 'legacy') == 'migration-reserved'
+            and getattr(cfg, 'resource_engine', 'snapshot') != 'unified-v3'):
+        raise ValueError('migration-reserved memory requires --resource-engine unified-v3')
     if getattr(cfg, 'memory_mode', 'legacy') == 'reserved':
         if getattr(cfg, 'alternatives', False):
             raise ValueError('--alternatives includes unsupported TurnBoundary in reserved mode')
@@ -459,11 +482,19 @@ def finalize_cfg(cfg):
     cfg.pingpong_window = 20.0
     cfg.pred_horizon = 20.0
     cfg.pred_step = cfg.dt
+    if getattr(cfg, 'resource_engine', 'snapshot') == 'unified-v3':
+        from unified_run import validate_config
+        validate_config(cfg)
     return cfg
 
 
 def main():
     cfg = finalize_cfg(build_parser().parse_args())
+    if cfg.resource_engine == 'unified-v3':
+        print('EXPERIMENTAL unified-v3: common GPU/link, grid-rounded completion; '
+              f'memory={cfg.memory_mode} (migration workspace only, NOT total VRAM). '
+              f'GPU={cfg.unified_gpu_order}, recovery-priority={cfg.unified_recovery_priority}, '
+              f'activation={cfg.unified_activation}')
 
     sweep = [int(x) for x in cfg.sweep_users.split(",") if x] or [cfg.users]
     for n in sweep:
@@ -473,7 +504,17 @@ def main():
               f"model={cfg.model} (c={cfg.kv_kib:.0f} KiB, v1={cfg.prefill_speed:.0f} tok/s, "
               f"x{cfg.prefill_parallel:.0f} batched), seeds={cfg.seeds}, memory={cfg.memory_mode}\n")
         results = run_scenario(cfg)
+        if cfg.resource_engine == 'unified-v3':
+            print('SIT columns cover COMPLETED moves only; zero with zero samples means NO '
+                  'completed sample, not zero latency. Always inspect pending/cancelled counts below.')
         print_table(results)
+        if cfg.resource_engine == 'unified-v3':
+            for name, result in results:
+                print(f"  {name}: SIT-samples={result['unified_sit_samples']:.1f}, "
+                      f"completed={result['unified_completed_moves']:.1f}, "
+                      f"pending={result['unified_pending_moves']:.1f}, "
+                      f"cancelled={result['unified_cancelled_moves']:.1f}, "
+                      f"observed-wait={result['observed_wait_s']:.3f}s")
         if cfg.memory_mode == 'reserved':
             for name, result in results:
                 print(f"  {name}: admissions={result['memory_admissions']:.1f}, "
@@ -481,6 +522,13 @@ def main():
                       f"memory-cancels={result['memory_cancels']:.1f}, "
                       f"peak-reserved={result['memory_peak_reserved_target_mb']:.1f} MB/target, "
                       f"violations={result['memory_violations']:.0f}")
+        if cfg.memory_mode == 'migration-reserved':
+            for name, result in results:
+                print(f"  {name}: memory-admissions={result['memory_admissions']:.1f}, "
+                      f"defers={result['memory_defer_attempts']:.1f}, "
+                      f"peak-reserved={result['memory_peak_reserved_target_mb']:.2f} MB, "
+                      f"violations={result['memory_violations']:.0f}, "
+                      f"after-cleanup={result['memory_after_cleanup_reserved_mb']:.1f} MB")
         print()
 
 

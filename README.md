@@ -2,6 +2,21 @@
 
 MEC(멀티액세스 엣지 컴퓨팅)를 메인 주제로 하는 논문 작업 저장소.
 
+## Q-MAC 최종 평가
+
+Q-MAC은 목적지의 GPU·통신 작업 대기열과 메모리 승인 대기를 예측해 KV 캐시의 선제 준비 시점을 정합니다. 핸드오버 후에는 현재 작업의 예상 완료 시각을 늦추지 않는 범위에서 남은 전송의 일부를 목적지 GPU 재계산으로 바꿉니다.
+
+- 정책별 비교는 Reactive-hybrid, Pallas-approx, Q-MAC을 동일 입력·자원 조건에서 평가했습니다. 4·8·12·16·24·36명에 각각 선행 복구 2명, 이전용 메모리 8192 모델 MB, 시드 50개로 총 900회 실행했습니다. 논문 그림은 4~24명의 750회를 사용합니다.
+- 기능별 비교는 Pallas 근사, 1초 조기 시작, 대기열 예측, 메모리 예측 추가, 복구 비율 조정을 4~24명에서 총 1,250회 평가했습니다. [기능별 결과와 한계](paper/qmac_ablation_experiment_results.md)
+- 논문용 [정책 비교 그림](paper/figures/readable/figure1_policy_readable.png)과 [기능별 비교 그림](paper/figures/readable/figure2_ablation_readable.png), 36명 및 CPU 비용을 포함한 [전체 그림·재생성 절차](paper/figures/README.md)를 제공합니다. 최종 평가의 시드별 집계와 그림 입력은 `sim/results/`의 해당 실험 폴더에 있습니다.
+
+저장소 루트에서 설정을 확인할 수 있습니다. 실제 실행은 각 명령에 `--execute --resume`을 추가합니다.
+
+```bash
+python3 scripts/final_policy_experiment.py
+python3 scripts/qmac_ablation_experiment.py
+```
+
 ## 서브주제: 다중 사용자 이동성 환경 엣지 LLM 서빙의 조율형 선제 KV 마이그레이션
 
 사용자가 이동해 서빙 엣지 서버(gNB)가 바뀔 때, 진행 중인 LLM 세션의 KV 캐시(대화 상태)를
